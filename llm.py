@@ -9,7 +9,11 @@ usage = {"calls": 0, "broken": 0, "prompt_tokens": 0, "completion_tokens": 0}
 _lock = threading.Lock()
 
 
-class InvalidAnswer(Exception):
+class NoAnswer(Exception):
+    """The LLM gave nothing we can use."""
+
+
+class InvalidAnswer(NoAnswer):
     """The LLM answered, but the answer breaks one of our rules."""
 
 
@@ -45,11 +49,12 @@ def _complete(client, messages, schema):
             pass
         usage["broken"] += 1
         print(f"  note: broken answer ({choice.finish_reason}, {len(content)} characters), asking again")
-    raise RuntimeError("The LLM gave no complete answer in 3 tries.")
+    raise NoAnswer("The LLM gave no complete answer in 3 tries.")
 
 
-def ask(client, system, user, schema, validate):
-    """Return checked JSON. If validate() rejects it, show the LLM the error and retry once."""
+def ask(client, system, user, schema, validate, rescue=None):
+    """Return checked JSON. If validate() rejects it, show the LLM the error and retry once.
+    If the retry is rejected too, rescue() may return the usable part or raise."""
     # Strict mode forces the schema but does not show it to the LLM, so we show it here.
     system = system + "\n\n" + prompts.JSON_FORMAT.format(schema=json.dumps(schema))
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -61,6 +66,8 @@ def ask(client, system, user, schema, validate):
         except InvalidAnswer as error:
             print(f"  note: answer {attempt} rejected: {error}")
             if attempt == 2:
+                if rescue:
+                    return rescue(answer)
                 raise
             messages += [{"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)},
                          {"role": "user", "content": prompts.RETRY.format(error=error)}]

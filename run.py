@@ -68,5 +68,5 @@ if __name__ == "__main__":
         else:
             step_setup(args)
             step_postcards(args)  # transcribes first if needed
-    except transcribe.TooShort as error:
+    except (transcribe.TooShort, llm.NoAnswer) as error:
         sys.exit(str(error))

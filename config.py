@@ -26,6 +26,8 @@ MAX_TOKENS = 4096        # raised once if an answer is cut off
 REASONING_EFFORT = "none"
 
 CLIP_PADDING = 0.5       # seconds added before and after each clip
+MIN_CLIP_WORDS = 3
+MAX_STRETCH_WORDS = 15   # how far a clip may grow to reach the end of a sentence
 MAX_CLIP_SECONDS = 20    # longest word range the LLM may choose
 MIN_WORDS = 25           # fewer words cannot give 3 true points
 LONG_STORY_WORDS = 150   # longer stories are split into parts, one point from each
