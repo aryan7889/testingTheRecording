@@ -10,11 +10,11 @@ def speech_times(words, start_word, end_word):
     return (timed[0]["start"], timed[-1]["end"]) if timed else None
 
 
-def check_range(words, start_word, end_word, label):
-    """Reject a word range that cannot become a clip."""
-    if not 0 <= start_word <= end_word < len(words):
+def check_range(words, start_word, end_word, label, first, last):
+    """Reject a word range that cannot become a clip or leaves the part first-last."""
+    if not first <= start_word <= end_word <= last:
         raise llm.InvalidAnswer(f"{label}: words {start_word}-{end_word} are not a valid range; "
-                                f"use 0 to {len(words) - 1}, start first")
+                                f"use {first} to {last}, start first")
     times = speech_times(words, start_word, end_word)
     if times is None:
         raise llm.InvalidAnswer(f"{label}: no word in {start_word}-{end_word} has a time; use a wider range")

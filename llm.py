@@ -22,7 +22,9 @@ def _call(client, messages, schema, max_tokens):
         model=config.LLM_MODEL, messages=messages, temperature=config.TEMPERATURE,
         max_tokens=max_tokens, reasoning_effort=config.REASONING_EFFORT, stop=BLANK_LOOP,
         response_format={"type": "json_schema",
-                         "json_schema": {"name": "answer", "strict": True, "schema": schema}})
+                         "json_schema": {"name": "answer", "strict": True, "schema": schema}},
+        # If Sarvam says "too many requests", the SDK waits and tries again.
+        request_options={"max_retries": 6})
     with _lock:  # calls can run at the same time
         usage["calls"] += 1
         usage["prompt_tokens"] += response.usage.prompt_tokens

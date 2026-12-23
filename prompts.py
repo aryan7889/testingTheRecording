@@ -5,7 +5,7 @@ NAMES = {"dadi": "Dadi (the grandmother)", "grandchild": "the grandchild"}
 POSTCARD_SYSTEM = """You turn one person's spoken family memory into a small postcard.
 
 You get a transcript in which every word has a number, like [0]word [1]word.
-Return 3 to 5 points. Always write the points in English, even though the transcript is in Hindi.
+Return {count}. Always write the points in English, even though the transcript is in Hindi.
 
 Choosing the words (start_word, end_word = numbers of the first and last word):
 - Choose what happened, exact details and feelings. These matter most.
@@ -27,7 +27,11 @@ Writing the sentence (point):
   Do not translate them: elders often use the name that the children use, so a translation
   can name the wrong relative. Do not add "my" or "our" to them."""
 
-POSTCARD_USER = """Speaker: {name}
+WHOLE_STORY = "3 to 5 points"
+ONE_PART = """exactly 1 point: the best single moment. The transcript is one part of a longer memory,
+so it may start or end in the middle of the story"""
+
+POSTCARD_USER = """The person speaking: {name}. "I" and "my" in your points mean this person.
 
 Numbered transcript:
 {transcript}"""

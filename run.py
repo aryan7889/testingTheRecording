@@ -1,4 +1,5 @@
-"""Runs the test one step at a time: python run.py --step setup"""
+"""python run.py               runs everything in one go
+python run.py --step setup  runs a single step"""
 import argparse
 import json
 import sys
@@ -58,7 +59,14 @@ STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_p
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--step", choices=STEPS, required=True)
+    parser.add_argument("--step", choices=STEPS, help="run only this step (default: all)")
     parser.add_argument("--fresh", action="store_true", help="ignore saved results and call the API again")
     args = parser.parse_args()
-    STEPS[args.step](args)
+    try:
+        if args.step:
+            STEPS[args.step](args)
+        else:
+            step_setup(args)
+            step_postcards(args)  # transcribes first if needed
+    except transcribe.TooShort as error:
+        sys.exit(str(error))

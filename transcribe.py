@@ -9,6 +9,10 @@ import config
 TRANSCRIPTS = config.OUTPUT / "transcripts"
 
 
+class TooShort(Exception):
+    """Too little speech. Asking the LLM for 3 points anyway would make it invent some."""
+
+
 def _fingerprint(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -45,9 +49,11 @@ def _get_words(speaker, audio, fresh):
         _run_job(config.get_client(), speaker, audio, folder)
         mark_file.write_text(mark)
     raw = json.loads(raw_file.read_text(encoding="utf-8"))
-    if not raw.get("words"):
-        raise RuntimeError(f"{speaker}: no 'words' list in the result. Keys: {list(raw)}")
-    return raw["words"]
+    words = raw.get("words") or []
+    if len(words) < config.MIN_WORDS:
+        raise TooShort(f"{speaker}: only {len(words)} words were heard. Please record again, "
+                       "closer to the phone, and tell a little more of the story.")
+    return words
 
 
 def get_transcripts(recordings, fresh=False):
@@ -62,9 +68,29 @@ def is_timed(word):
     return word.get("start") is not None and word.get("end") is not None
 
 
-def numbered(words):
-    """Text for the LLM: [0]2012 [1]की [2]दिवाली ... with one sentence per line."""
+def ends_sentence(word):
+    return word["text"].endswith(("।", "?", "!", "."))
+
+
+def numbered(words, first=0, last=None):
+    """Text for the LLM: [0]2012 [1]की [2]दिवाली ... with one sentence per line.
+    A part of the story keeps the word numbers of the whole story."""
+    last = len(words) - 1 if last is None else last
     text = ""
-    for i, w in enumerate(words):
-        text += f"[{i}]{w['text']}" + ("\n" if w["text"].endswith(("।", "?", "!", ".")) else " ")
+    for i in range(first, last + 1):
+        text += f"[{i}]{words[i]['text']}" + ("\n" if ends_sentence(words[i]) else " ")
     return text.strip()
+
+
+def split_story(words, parts):
+    """Split into equal parts, moving each cut to the nearest end of a sentence.
+    Returns [(first word, last word), ...]."""
+    size = len(words) / parts
+    ranges, first = [], 0
+    for n in range(1, parts):
+        target = round(n * size) - 1
+        nearby = [i for i in range(len(words)) if ends_sentence(words[i]) and abs(i - target) < size / 2]
+        cut = min(nearby, key=lambda i: abs(i - target), default=target)
+        ranges.append((first, cut))
+        first = cut + 1
+    return ranges + [(first, len(words) - 1)]

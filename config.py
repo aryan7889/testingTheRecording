@@ -27,6 +27,9 @@ REASONING_EFFORT = "none"
 
 CLIP_PADDING = 0.5       # seconds added before and after each clip
 MAX_CLIP_SECONDS = 20    # longest word range the LLM may choose
+MIN_WORDS = 25           # fewer words cannot give 3 true points
+LONG_STORY_WORDS = 150   # longer stories are split into parts, one point from each
+PARTS = 5
 MIN_DADI_SECONDS = 30    # proves we need the Batch API
 
 # Hindi text must print correctly on a Windows terminal too.
