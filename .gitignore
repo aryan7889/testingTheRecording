@@ -1,0 +1,6 @@
+.env
+.venv/
+recordings/
+output/
+__pycache__/
+*.pyc
