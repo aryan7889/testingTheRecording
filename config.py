@@ -25,7 +25,7 @@ MAX_TOKENS = 4096        # raised once if an answer is cut off
 # "..." as text, and answers that never ended. With it off this was rare.
 REASONING_EFFORT = "none"
 
-CLIP_PADDING = 0.5       # seconds added before and after each clip
+CLIP_PADDING = 0.5       # most seconds added on each side; stops at the next word
 MIN_CLIP_WORDS = 3
 MAX_STRETCH_WORDS = 15   # how far a clip may grow to reach the end of a sentence
 MAX_CLIP_SECONDS = 20    # longest word range the LLM may choose

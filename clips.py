@@ -51,11 +51,19 @@ def check_range(words, start_word, end_word, label, first, last):
                                 "Choose one shorter moment of at most 30 words")
 
 
+def padded_times(words, start_word, end_word, audio_length):
+    """Add up to 0.5 s on both sides, but stop at the neighbouring word and at the file's edges."""
+    first, last = speech_times(words, start_word, end_word)
+    before = [w["end"] for w in words[:start_word] if transcribe.is_timed(w)]
+    after = [w["start"] for w in words[end_word + 1:] if transcribe.is_timed(w)]
+    start = max(0, first - config.CLIP_PADDING, min(before[-1], first) if before else 0)
+    end = min(audio_length, last + config.CLIP_PADDING, max(after[0], last) if after else audio_length)
+    return start, end
+
+
 def cut(audio, words, start_word, end_word, target):
     """Cut one clip out of the ORIGINAL recording. Returns what was cut, for the checks."""
-    first, last = speech_times(words, start_word, end_word)
-    start = max(0, first - config.CLIP_PADDING)
-    end = min(config.audio_seconds(audio), last + config.CLIP_PADDING)
+    start, end = padded_times(words, start_word, end_word, config.audio_seconds(audio))
     target.parent.mkdir(parents=True, exist_ok=True)
     # Re-encoding to mp3 (never "-c copy") lets FFmpeg cut at the exact moment.
     result = subprocess.run(
