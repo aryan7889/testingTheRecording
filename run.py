@@ -10,6 +10,7 @@ import compare
 import config
 import llm
 import postcards
+import report
 import transcribe
 
 
@@ -96,8 +97,18 @@ def step_compare(args):
     checks.show("4. Final clips contain the right words", checks.clip_accuracy(client, pairs))
 
 
+def step_report(args):
+    """Step E: output/report.html from the saved postcards, final items and clips."""
+    transcripts = transcribe.get_transcripts(config.find_recordings())
+    files = [config.OUTPUT / "postcards.json", config.OUTPUT / "final.json"]
+    if not all(f.exists() for f in files):
+        sys.exit("Postcards are not ready yet. Run: python run.py")
+    cards, items = (json.loads(f.read_text(encoding="utf-8")) for f in files)
+    print(f"\nReport ready: {report.write_report(transcripts, cards, items)}")
+
+
 STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards, "clips": step_clips,
-         "compare": step_compare}
+         "compare": step_compare, "report": step_report}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -112,5 +123,6 @@ if __name__ == "__main__":
             step_postcards(args)  # transcribes first if needed
             step_clips(args)
             step_compare(args)
+            step_report(args)
     except (transcribe.TooShort, llm.NoAnswer) as error:
         sys.exit(str(error))
