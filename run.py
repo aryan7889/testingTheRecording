@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 
+import checks
 import clips
 import config
 import llm
@@ -55,7 +56,22 @@ def step_postcards(args):
     print(f"\nLLM use: {llm.usage}")
 
 
-STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards}
+def step_clips(args):
+    """Step C: cut the original voice for every saved point, then check the clips."""
+    recordings = config.find_recordings()
+    transcripts = transcribe.get_transcripts(recordings)
+    saved = config.OUTPUT / "postcards.json"
+    if not saved.exists():
+        sys.exit("No postcards yet. Run: python run.py --step postcards")
+    cards = json.loads(saved.read_text(encoding="utf-8"))
+    clips.cut_postcards(recordings, transcripts, cards)
+    saved.write_text(json.dumps(cards, ensure_ascii=False, indent=2), encoding="utf-8")
+    pairs = [(p, transcripts[s]) for s, points in cards.items() for p in points]
+    checks.show("3. Clips exist and have the right length", checks.clip_lengths([p for p, _ in pairs]))
+    checks.show("4. Clips contain the right words", checks.clip_accuracy(config.get_client(), pairs))
+
+
+STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards, "clips": step_clips}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -68,5 +84,6 @@ if __name__ == "__main__":
         else:
             step_setup(args)
             step_postcards(args)  # transcribes first if needed
+            step_clips(args)
     except (transcribe.TooShort, llm.NoAnswer) as error:
         sys.exit(str(error))

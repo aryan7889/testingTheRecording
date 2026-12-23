@@ -1,4 +1,7 @@
 """Step C: word numbers -> times -> a piece of the original recording."""
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
 import config
 import llm
 import transcribe
@@ -46,3 +49,33 @@ def check_range(words, start_word, end_word, label, first, last):
         raise llm.InvalidAnswer(f"{label}: words {start_word}-{end_word} are {count} words and "
                                 f"{times[1] - times[0]:.1f} seconds; the limit is {config.MAX_CLIP_SECONDS} seconds. "
                                 "Choose one shorter moment of at most 30 words")
+
+
+def cut(audio, words, start_word, end_word, target):
+    """Cut one clip out of the ORIGINAL recording. Returns what was cut, for the checks."""
+    first, last = speech_times(words, start_word, end_word)
+    start = max(0, first - config.CLIP_PADDING)
+    end = min(config.audio_seconds(audio), last + config.CLIP_PADDING)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Re-encoding to mp3 (never "-c copy") lets FFmpeg cut at the exact moment.
+    result = subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-nostdin", "-ss", f"{start:.3f}", "-i", str(audio),
+         "-t", f"{end - start:.3f}", "-vn", "-c:a", "libmp3lame", "-q:a", "2", str(target)],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"FFmpeg could not cut {target.name}: {result.stderr.strip()}")
+    return {"file": target.relative_to(config.OUTPUT).as_posix(),
+            "start": round(start, 3), "end": round(end, 3)}
+
+
+def cut_postcards(recordings, transcripts, cards):
+    """Add a "clip" to every point of both postcards."""
+    folder = config.OUTPUT / "clips"
+    for old in folder.glob("card_*.mp3"):
+        old.unlink()
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [(p, pool.submit(cut, recordings[s], transcripts[s], p["start_word"], p["end_word"],
+                                folder / f"card_{s}_{n}.mp3"))
+                for s, points in cards.items() for n, p in enumerate(points, 1)]
+        for point, job in jobs:
+            point["clip"] = job.result()
