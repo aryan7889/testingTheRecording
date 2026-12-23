@@ -19,6 +19,12 @@ STT_MODEL = "saaras:v4"
 LLM_MODEL = "sarvam-105b"
 LANGUAGE = "hi-IN"
 
+TEMPERATURE = 0.2        # low = steadier answers
+MAX_TOKENS = 4096        # raised once if an answer is cut off
+# With thinking on, sarvam-105b broke strict JSON in our tests: empty lists,
+# "..." as text, and answers that never ended. With it off this was rare.
+REASONING_EFFORT = "none"
+
 CLIP_PADDING = 0.5       # seconds added before and after each clip
 MAX_CLIP_SECONDS = 20    # longest word range the LLM may choose
 MIN_DADI_SECONDS = 30    # proves we need the Batch API

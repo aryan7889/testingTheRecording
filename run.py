@@ -1,8 +1,12 @@
 """Runs the test one step at a time: python run.py --step setup"""
 import argparse
+import json
 import sys
 
+import clips
 import config
+import llm
+import postcards
 import transcribe
 
 
@@ -34,7 +38,23 @@ def step_transcribe(args):
         print("\n" + " ".join(w["text"] for w in words))
 
 
-STEPS = {"setup": step_setup, "transcribe": step_transcribe}
+def step_postcards(args):
+    """Step B: two postcards, always newly written from the saved transcripts."""
+    transcripts = transcribe.get_transcripts(config.find_recordings(), fresh=args.fresh)
+    cards = postcards.make_postcards(config.get_client(), transcripts)
+    (config.OUTPUT / "postcards.json").write_text(
+        json.dumps(cards, ensure_ascii=False, indent=2), encoding="utf-8")
+    for speaker, points in cards.items():
+        print(f"\n=== {speaker}: {len(points)} points ===")
+        for p in points:
+            words = transcripts[speaker]
+            start, end = clips.speech_times(words, p["start_word"], p["end_word"])
+            print(f"- {p['point']}\n    words {p['start_word']}-{p['end_word']}, {start:.2f}-{end:.2f} s: "
+                  + " ".join(w["text"] for w in words[p["start_word"]:p["end_word"] + 1]))
+    print(f"\nLLM use: {llm.usage}")
+
+
+STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

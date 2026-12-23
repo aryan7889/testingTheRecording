@@ -63,5 +63,8 @@ def is_timed(word):
 
 
 def numbered(words):
-    """Text for the LLM: [0]2012 [1]की [2]दिवाली ..."""
-    return " ".join(f"[{i}]{w['text']}" for i, w in enumerate(words))
+    """Text for the LLM: [0]2012 [1]की [2]दिवाली ... with one sentence per line."""
+    text = ""
+    for i, w in enumerate(words):
+        text += f"[{i}]{w['text']}" + ("\n" if w["text"].endswith(("।", "?", "!", ".")) else " ")
+    return text.strip()
