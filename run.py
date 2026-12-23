@@ -6,6 +6,7 @@ import sys
 
 import checks
 import clips
+import compare
 import config
 import llm
 import postcards
@@ -71,7 +72,32 @@ def step_clips(args):
     checks.show("4. Clips contain the right words", checks.clip_accuracy(config.get_client(), pairs))
 
 
-STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards, "clips": step_clips}
+def step_compare(args):
+    """Step D: the final postcard, from both saved postcards and both full transcripts."""
+    recordings = config.find_recordings()
+    transcripts = transcribe.get_transcripts(recordings)
+    saved = config.OUTPUT / "postcards.json"
+    if not saved.exists():
+        sys.exit("No postcards yet. Run: python run.py --step postcards")
+    client = config.get_client()
+    items = compare.compare(client, transcripts, json.loads(saved.read_text(encoding="utf-8")))
+    clips.cut_final(recordings, transcripts, items)
+    (config.OUTPUT / "final.json").write_text(
+        json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("\n=== final postcard ===")
+    for item in items:
+        note = f"  (second check corrected it from {item['corrected_from']})" if "corrected_from" in item else ""
+        print(f"- [{item['type']}] {item['topic']}: {item['summary']}{note}")
+        for s, r in item["said"].items():
+            print(f"    {s} {r['start_word']}-{r['end_word']}: "
+                  + " ".join(w["text"] for w in transcripts[s][r["start_word"]:r["end_word"] + 1]))
+    pairs = [(r, transcripts[s]) for item in items for s, r in item["said"].items()]
+    checks.show("3. Final clips exist and have the right length", checks.clip_lengths([r for r, _ in pairs]))
+    checks.show("4. Final clips contain the right words", checks.clip_accuracy(client, pairs))
+
+
+STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards, "clips": step_clips,
+         "compare": step_compare}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -85,5 +111,6 @@ if __name__ == "__main__":
             step_setup(args)
             step_postcards(args)  # transcribes first if needed
             step_clips(args)
+            step_compare(args)
     except (transcribe.TooShort, llm.NoAnswer) as error:
         sys.exit(str(error))

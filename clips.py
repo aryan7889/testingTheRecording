@@ -76,14 +76,24 @@ def cut(audio, words, start_word, end_word, target):
             "start": round(start, 3), "end": round(end, 3)}
 
 
-def cut_postcards(recordings, transcripts, cards):
-    """Add a "clip" to every point of both postcards."""
+def cut_all(recordings, transcripts, wanted, prefix):
+    """wanted: [(speaker, name, range), ...]. Adds a "clip" to every range."""
     folder = config.OUTPUT / "clips"
-    for old in folder.glob("card_*.mp3"):
+    for old in folder.glob(f"{prefix}_*.mp3"):
         old.unlink()
     with ThreadPoolExecutor(4) as pool:
-        jobs = [(p, pool.submit(cut, recordings[s], transcripts[s], p["start_word"], p["end_word"],
-                                folder / f"card_{s}_{n}.mp3"))
-                for s, points in cards.items() for n, p in enumerate(points, 1)]
-        for point, job in jobs:
-            point["clip"] = job.result()
+        jobs = [(r, pool.submit(cut, recordings[speaker], transcripts[speaker], r["start_word"], r["end_word"],
+                                folder / f"{prefix}_{name}.mp3")) for speaker, name, r in wanted]
+        for r, job in jobs:
+            r["clip"] = job.result()
+
+
+def cut_postcards(recordings, transcripts, cards):
+    cut_all(recordings, transcripts,
+            [(s, f"{s}_{n}", p) for s, points in cards.items() for n, p in enumerate(points, 1)], "card")
+
+
+def cut_final(recordings, transcripts, items):
+    """If both people spoke about something, one clip from each."""
+    cut_all(recordings, transcripts,
+            [(s, f"{n}_{s}", r) for n, item in enumerate(items, 1) for s, r in item["said"].items()], "final")
