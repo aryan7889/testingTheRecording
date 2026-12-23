@@ -3,9 +3,10 @@ import argparse
 import sys
 
 import config
+import transcribe
 
 
-def step_setup():
+def step_setup(args):
     """Check the tools, the key and the two recordings before spending credits."""
     config.require_ffmpeg()
     print("FFmpeg: found")
@@ -20,9 +21,24 @@ def step_setup():
     print("Setup OK")
 
 
-STEPS = {"setup": step_setup}
+def step_transcribe(args):
+    """Step A: words with times for both speakers."""
+    recordings = config.find_recordings()
+    transcripts = transcribe.get_transcripts(recordings, fresh=args.fresh)
+    for speaker, words in transcripts.items():
+        timed = sum(transcribe.is_timed(w) for w in words)
+        print(f"\n=== {speaker}: {len(words)} words, {timed} with times ({timed / len(words):.0%}) ===")
+        for i, w in enumerate(words):
+            time = f"{w['start']:6.2f} - {w['end']:6.2f}" if transcribe.is_timed(w) else "   no time    "
+            print(f"[{i:3}] {time}  {w['text']}")
+        print("\n" + " ".join(w["text"] for w in words))
+
+
+STEPS = {"setup": step_setup, "transcribe": step_transcribe}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--step", choices=STEPS, required=True)
-    STEPS[parser.parse_args().step]()
+    parser.add_argument("--fresh", action="store_true", help="ignore saved results and call the API again")
+    args = parser.parse_args()
+    STEPS[args.step](args)
