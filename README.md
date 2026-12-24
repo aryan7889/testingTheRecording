@@ -24,6 +24,16 @@ python run.py
 
 Open `output/gallery.html`. It is one file that works without internet. It contains the voices, so share it with care.
 
+## Check the result
+
+```bash
+python check.py
+```
+
+It runs seven checks on the saved postcards, repeats the AI steps three times and prints an overall PASS or FAIL.
+The expected answers in `expected.py` belong to our two Diwali test recordings. Only `check.py` reads them; they
+never reach the AI, and other recordings are not judged with them.
+
 ## How a postcard gets its design
 
 1. `portraits.py`: the AI picks what is special in one person's telling: a title, their strongest line and the
