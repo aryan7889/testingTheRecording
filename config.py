@@ -25,6 +25,10 @@ MAX_TOKENS = 4096        # raised once if an answer is cut off
 # "..." as text, and answers that never ended. With it off this was rare.
 REASONING_EFFORT = "none"
 
+# Designs are written in OpenUI Lang, not JSON, and need variety more than steadiness.
+DESIGN_TEMPERATURE = 0.8
+DESIGN_EFFORT = "none"
+
 CLIP_PADDING = 0.5       # most seconds added on each side; stops at the next word
 MIN_CLIP_WORDS = 3
 MAX_STRETCH_WORDS = 15   # how far a clip may grow to reach the end of a sentence

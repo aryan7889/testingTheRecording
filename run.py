@@ -8,6 +8,7 @@ import checks
 import clips
 import compare
 import config
+import gallery
 import llm
 import postcards
 import report
@@ -107,8 +108,21 @@ def step_report(args):
     print(f"\nReport ready: {report.write_report(transcripts, cards, items)}")
 
 
+def step_design(args):
+    """Every postcard gets its own art direction. Then output/gallery.html shows all saved collections."""
+    transcripts = transcribe.get_transcripts(config.find_recordings())
+    files = [config.OUTPUT / "postcards.json", config.OUTPUT / "final.json"]
+    if not all(f.exists() for f in files):
+        sys.exit("Postcards are not ready yet. Run: python run.py")
+    cards, items = (json.loads(f.read_text(encoding="utf-8")) for f in files)
+    print("\n=== postcard designs ===")
+    gallery.make_collection(config.get_client(), transcripts, cards, items, fresh=args.fresh)
+    page, count = gallery.build_page()
+    print(f"\nGallery ready with {count} collection(s): {page}")
+
+
 STEPS = {"setup": step_setup, "transcribe": step_transcribe, "postcards": step_postcards, "clips": step_clips,
-         "compare": step_compare, "report": step_report}
+         "compare": step_compare, "report": step_report, "design": step_design}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -124,5 +138,6 @@ if __name__ == "__main__":
             step_clips(args)
             step_compare(args)
             step_report(args)
+            step_design(args)
     except (transcribe.TooShort, llm.NoAnswer) as error:
         sys.exit(str(error))
